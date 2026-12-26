@@ -1,0 +1,4 @@
+{
+  "private": true,
+  "dependencies": { "json-server": "0.9.0" }
+}

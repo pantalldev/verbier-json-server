@@ -1,0 +1,29 @@
+name: Test
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: { repository: pantalldev/verbier, ref: 5f4ec47cbacbb0461c7c645fa09f041d6d96de4d, path: tools/verbier }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Build both versions
+        run: for v in 0.8.23 0.9.0; do docker build -q --build-arg VERSION=$v -t json-server:$v . & done; wait; docker image inspect json-server:0.8.23 json-server:0.9.0 > /dev/null
+      - name: Show which images have the bugs
+        run: for v in 0.8.23 0.9.0; do ./confirm.sh json-server:$v; done
+      - name: Compare 0.8.23 with itself
+        run: cd tools/verbier && npm run -s images -- --live json-server:0.8.23 --next json-server:0.8.23 --against 0.8.23 --json "$RUNNER_TEMP/control.json"
+      - name: Compare 0.8.23 with 0.9.0
+        # Exit code 1 means Verbier would block the release, which is a valid result here.
+        run: |
+          cd tools/verbier
+          npm run -s images -- --live json-server:0.8.23 --next json-server:0.9.0 --against 0.8.23 --json "$RUNNER_TEMP/result.json" || test -s "$RUNNER_TEMP/result.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: results, path: "${{ runner.temp }}/*.json", if-no-files-found: ignore }
