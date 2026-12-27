@@ -31,6 +31,12 @@ jobs:
         run: cd tools/aimed && npm run -s images -- --live json-server:0.8.23 --next json-server:0.8.23 --aimed ../../aimed.json --against 0.8.23 --json "$RUNNER_TEMP/aimed-0.8.23-to-itself.json"
       - name: Second attempt, with requests written for this change
         run: cd tools/aimed && { npm run -s images -- --live json-server:0.8.23 --next json-server:0.9.0 --aimed ../../aimed.json --against 0.8.23 --json "$RUNNER_TEMP/aimed.json" || test -s "$RUNNER_TEMP/aimed.json"; }
+      # Added after seeing the second attempt: the form crash hid whether the "false" filter bug would be seen.
+      - name: Follow-up, the same requests without the ones sent as a form
+        run: |
+          jq '[.[] | select(((.headers // {})["content-type"] // "") != "application/x-www-form-urlencoded")]' aimed.json > "$RUNNER_TEMP/no-forms"
+          cd tools/aimed
+          npm run -s images -- --live json-server:0.8.23 --next json-server:0.9.0 --aimed "$RUNNER_TEMP/no-forms" --against 0.8.23 --json "$RUNNER_TEMP/aimed-without-forms.json" || test -s "$RUNNER_TEMP/aimed-without-forms.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: results, path: "${{ runner.temp }}/*.json", if-no-files-found: ignore }
